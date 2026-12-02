@@ -15,6 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,6 +106,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private data class PresetSpec(
     val code: String,
@@ -170,14 +172,18 @@ fun Welcome(onDone: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(32.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(c.primaryContainer),
+                        .industrialCard(
+                            shape = TurboRadii.small,
+                            bg = c.primaryContainer,
+                            borderColor = c.primary.copy(alpha = 0.5f),
+                            topHighlight = false,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DesktopWindows,
                         contentDescription = null,
-                        tint = c.onPrimaryContainer,
+                        tint = c.primary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -191,21 +197,21 @@ fun Welcome(onDone: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = stringResource(R.string.step_of, 1, 3),
-                    style = MaterialTheme.typography.labelMedium,
+                    text = stringResource(R.string.step_of, 1, 3).uppercase(Locale.getDefault()),
+                    style = TurboType.monoMicro,
                     color = c.onSurfaceVariant,
                 )
                 Spacer(Modifier.width(12.dp))
                 Row(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     for (i in 0 until 3) {
                         Box(
                             Modifier
                                 .weight(1f)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(1.5.dp))
                                 .background(if (i == 0) c.primary else c.surfaceContainerHighest)
                         )
                     }
@@ -227,16 +233,24 @@ fun Welcome(onDone: () -> Unit) {
 
             presets.forEachIndexed { index, spec ->
                 val selected = sel == index
-                val shape = TurboRadii.largeIncreased
+                val shape = TurboRadii.large
+                val cardInteraction = remember { MutableInteractionSource() }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("preset$index")
-                        .clip(shape)
-                        .background(if (selected) c.surfaceContainerHigh else c.surfaceContainer)
-                        .then(if (selected) Modifier.border(2.dp, c.primary, shape) else Modifier)
+                        .tactilePress(cardInteraction, pressedScale = 0.985f)
+                        .industrialCard(
+                            shape = shape,
+                            bg = if (selected) c.surfaceContainerHigh else c.surfaceContainer,
+                            borderColor = if (selected) c.primary else c.outlineVariant,
+                            borderWidth = if (selected) 1.5.dp else 1.dp,
+                            topHighlight = true,
+                        )
                         .selectable(
                             selected = selected,
+                            interactionSource = cardInteraction,
+                            indication = null,
                             role = Role.RadioButton,
                             onClick = { sel = index },
                         )
@@ -249,7 +263,7 @@ fun Welcome(onDone: () -> Unit) {
                             tint = if (selected) c.primary else c.onSurfaceVariant,
                             modifier = Modifier
                                 .padding(top = if (selected) 2.dp else 0.dp)
-                                .size(24.dp),
+                                .size(22.dp),
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -262,13 +276,14 @@ fun Welcome(onDone: () -> Unit) {
                             if (selected) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(TurboRadii.full)
+                                        .clip(TurboRadii.extraSmall)
                                         .background(c.primaryContainer)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        .border(1.dp, c.primary.copy(alpha = 0.4f), TurboRadii.extraSmall)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
                                 ) {
                                     Text(
                                         text = stringResource(spec.tagRes),
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = TurboType.monoTelemetry,
                                         color = c.onPrimaryContainer,
                                     )
                                 }
@@ -388,13 +403,14 @@ private fun StepBadgeRow(number: Int, text: String) {
         Box(
             modifier = Modifier
                 .size(24.dp)
-                .clip(TurboRadii.full)
-                .background(c.surfaceContainerHighest),
+                .clip(TurboRadii.extraSmall)
+                .background(c.surfaceContainerHigh)
+                .border(1.dp, c.outlineVariant, TurboRadii.extraSmall),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = number.toString(),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = TurboType.monoTelemetry.copy(fontWeight = FontWeight.Bold),
                 color = c.onSurface,
             )
         }
@@ -485,8 +501,9 @@ fun PairScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (camOk) Modifier.height(268.dp) else Modifier.heightIn(min = 200.dp))
-                    .clip(TurboRadii.largeIncreased)
-                    .background(c.viewfinderBg),
+                    .clip(TurboRadii.large)
+                    .background(c.viewfinderBg)
+                    .border(1.dp, c.outlineVariant, TurboRadii.large),
                 contentAlignment = Alignment.Center,
             ) {
                 if (camOk) {
@@ -495,8 +512,8 @@ fun PairScreen(
                     }
                     val cornerColor = c.primary
                     Canvas(Modifier.size(160.dp)) {
-                        val arm = 26.dp.toPx()
-                        val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        val arm = 24.dp.toPx()
+                        val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Square, join = StrokeJoin.Miter)
                         val w = size.width
                         val h = size.height
                         val path = Path().apply {
@@ -511,21 +528,22 @@ fun PairScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(14.dp)
-                            .clip(TurboRadii.full)
+                            .clip(TurboRadii.small)
                             .background(c.playerPillBg)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .border(1.dp, c.outlineVariant, TurboRadii.small)
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.QrCodeScanner,
                             contentDescription = null,
-                            tint = c.onSurface,
-                            modifier = Modifier.size(18.dp),
+                            tint = c.primary,
+                            modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.pair_scanning),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = TurboType.monoTelemetry,
                             color = c.onSurface,
                         )
                     }
@@ -584,8 +602,7 @@ fun PairScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(TurboRadii.large)
-                        .background(c.surfaceContainer)
+                        .industrialCard(shape = TurboRadii.large)
                         .padding(TurboSpacing.cardPadding),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -735,14 +752,14 @@ fun TotpSetupScreen(
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = null,
-                                tint = c.primary,
-                                modifier = Modifier.size(20.dp),
+                                tint = c.healthy,
+                                modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.totp_paired_with, pcDisplayName(ctx)),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = c.primary,
+                                color = c.healthy,
                             )
                         }
                     }
@@ -765,27 +782,31 @@ fun TotpSetupScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(TurboRadii.large)
-                            .background(c.surfaceContainer)
+                            .industrialCard(shape = TurboRadii.large)
                             .padding(TurboSpacing.cardPadding),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
+                            SectionHeader(
                                 text = stringResource(R.string.totp_secret_label),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = c.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
+                            val revealInteraction = remember { MutableInteractionSource() }
                             Row(
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = TurboSpacing.touchMin)
-                                    .clip(TurboRadii.full)
+                                    .tactilePress(revealInteraction)
+                                    .clip(TurboRadii.small)
                                     .background(c.surfaceContainerHigh)
-                                    .clickable(role = Role.Button) { keyRevealed = !keyRevealed }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    .border(1.dp, c.outline, TurboRadii.small)
+                                    .clickable(
+                                        interactionSource = revealInteraction,
+                                        indication = null,
+                                        role = Role.Button,
+                                    ) { keyRevealed = !keyRevealed }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
@@ -917,16 +938,20 @@ fun TotpSetupScreen(
                     Spacer(Modifier.height(4.dp))
                     Box(
                         modifier = Modifier
-                            .size(72.dp)
-                            .clip(TurboRadii.full)
-                            .background(c.warnContainer),
+                            .size(64.dp)
+                            .industrialCard(
+                                shape = TurboRadii.large,
+                                bg = c.warnContainer,
+                                borderColor = c.warn.copy(alpha = 0.45f),
+                                topHighlight = false,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.TimerOff,
                             contentDescription = null,
                             tint = c.onWarnContainer,
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(32.dp),
                         )
                     }
 
@@ -947,8 +972,7 @@ fun TotpSetupScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(TurboRadii.large)
-                            .background(c.surfaceContainer)
+                            .industrialCard(shape = TurboRadii.large)
                             .padding(TurboSpacing.cardPadding),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -1088,6 +1112,7 @@ fun OpenSession(activity: FragmentActivity, onUnpair: () -> Unit) {
                     color = c.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val pasteInteraction = remember { MutableInteractionSource() }
                     OutlinedButton(
                         onClick = {
                             val pasted = readClipboardSixDigits(ctx)
@@ -1097,11 +1122,17 @@ fun OpenSession(activity: FragmentActivity, onUnpair: () -> Unit) {
                                 Graph.status.value = ctx.getString(R.string.sess_paste_empty)
                             }
                         },
-                        modifier = Modifier.heightIn(min = TurboSpacing.touchMin),
-                        shape = TurboRadii.full,
+                        interactionSource = pasteInteraction,
+                        modifier = Modifier
+                            .tactilePress(pasteInteraction)
+                            .heightIn(min = TurboSpacing.touchMin),
+                        shape = TurboRadii.medium,
                         border = BorderStroke(1.dp, c.outline),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = c.surfaceContainer,
+                            contentColor = c.onSurface,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ContentPaste,
@@ -1111,17 +1142,24 @@ fun OpenSession(activity: FragmentActivity, onUnpair: () -> Unit) {
                         Spacer(Modifier.width(8.dp))
                         Text(text = stringResource(R.string.sess_paste), style = MaterialTheme.typography.labelLarge)
                     }
+                    val authInteraction = remember { MutableInteractionSource() }
                     OutlinedButton(
                         onClick = {
                             if (!launchAuthenticatorApp(ctx)) {
                                 Graph.status.value = ctx.getString(R.string.totp_no_auth_app)
                             }
                         },
-                        modifier = Modifier.heightIn(min = TurboSpacing.touchMin),
-                        shape = TurboRadii.full,
+                        interactionSource = authInteraction,
+                        modifier = Modifier
+                            .tactilePress(authInteraction)
+                            .heightIn(min = TurboSpacing.touchMin),
+                        shape = TurboRadii.medium,
                         border = BorderStroke(1.dp, c.outline),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = c.surfaceContainer,
+                            contentColor = c.onSurface,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,

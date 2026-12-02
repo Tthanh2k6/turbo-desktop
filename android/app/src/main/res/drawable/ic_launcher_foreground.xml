@@ -1,14 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- PC screen with the orange "AI is controlling" edge, a pointer inside, stand below. Safe zone 21..87. -->
+<!-- Precision Obsidian + Vermilion Turbo Remote emblem. Safe zone: 21..87 (66/108). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#E0461D"
-        android:pathData="M33,31h42a5,5 0,0 1,5 5v26a5,5 0,0 1,-5 5h-42a5,5 0,0 1,-5 -5v-26a5,5 0,0 1,5 -5z" />
-    <path android:fillColor="#15171C"
-        android:pathData="M34,35h40a2,2 0,0 1,2 2v24a2,2 0,0 1,-2 2h-40a2,2 0,0 1,-2 -2v-24a2,2 0,0 1,2 -2z" />
-    <path android:fillColor="#F1EFEA"
-        android:pathData="M48,39L48,59L53,54.5L56.6,62.2L60.2,60.6L56.7,53L63,53Z" />
-    <path android:fillColor="#F1EFEA" android:pathData="M51,67h6v6h-6z" />
-    <path android:fillColor="#F1EFEA"
-        android:pathData="M42,73h24a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-24a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer chamfered vermilion live-signal chassis frame -->
+    <path
+        android:fillColor="#E0461D"
+        android:pathData="M31,30 L77,30 L81,34 L81,62 L77,66 L31,66 L27,62 L27,34 Z" />
+    <!-- Inner obsidian screen well -->
+    <path
+        android:fillColor="#121215"
+        android:pathData="M32.5,33.5 L75.5,33.5 L77.5,35.5 L77.5,60.5 L75.5,62.5 L32.5,62.5 L30.5,60.5 L30.5,35.5 Z" />
+    <!-- Top-right vermilion telemetry LED indicator -->
+    <path
+        android:fillColor="#E0461D"
+        android:pathData="M71,37.5 A2,2 0 1,1 70.99,37.5 Z" />
+    <!-- Subtle hardware hairline telemetry tick -->
+    <path
+        android:fillColor="#26262C"
+        android:pathData="M34,37h14v1.6h-14z" />
+    <!-- Crisp geometric remote pointer -->
+    <path
+        android:fillColor="#F4F4F5"
+        android:pathData="M47,40.5 L47,58.5 L52,54.2 L55.4,60.6 L58.6,59 L55.2,52.8 L61.5,52.8 Z" />
+    <!-- Machined neck -->
+    <path
+        android:fillColor="#A1A1AA"
+        android:pathData="M51,66h6v6h-6z" />
+    <!-- Chamfered hardware base bar -->
+    <path
+        android:fillColor="#F4F4F5"
+        android:pathData="M41,72 L67,72 L69,74 L69,76 L39,76 L39,74 Z" />
 </vector>

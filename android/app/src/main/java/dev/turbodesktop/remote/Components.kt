@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import java.util.Locale
 
 val LocalInMainShell = compositionLocalOf { false }
 
@@ -169,6 +171,21 @@ suspend fun runWithBiometricIfNeeded(
     return ok
 }
 
+/** Hardware-grade uppercase monospace micro-label for section headers. */
+@Composable
+fun SectionHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalTurboColors.current
+    Text(
+        text = text.uppercase(Locale.getDefault()),
+        style = TurboType.monoMicro,
+        color = c.muted,
+        modifier = modifier,
+    )
+}
+
 @Composable
 fun PresenceHeader(modifier: Modifier = Modifier) {
     val c = LocalTurboColors.current
@@ -214,7 +231,7 @@ fun PresenceHeader(modifier: Modifier = Modifier) {
             stateLabel = stringResource(R.string.chip_acting)
         }
         else -> {
-            dotColor = c.primary
+            dotColor = c.healthy
             stateTextColor = c.onSurfaceVariant
             stateLabel = stringResource(R.string.chip_idle)
         }
@@ -224,102 +241,111 @@ fun PresenceHeader(modifier: Modifier = Modifier) {
         if (online) "Local" else stringResource(R.string.route_offline)
     }
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = TurboSpacing.gutter, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
+    Column(modifier = modifier.fillMaxWidth().background(c.bg)) {
+        Row(
             modifier = Modifier
-                .size(40.dp)
-                .clip(TurboRadii.medium)
-                .background(c.surfaceContainerHigh),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = TurboSpacing.gutter, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.DesktopWindows,
-                contentDescription = null,
-                tint = c.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = pcDisplayName(ctx),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = c.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = " · $routePart",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("route"),
-                )
-            }
-            Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(14.dp)) {
-                    if (isLocked) {
-                        Box(
-                            Modifier
-                                .size(14.dp)
-                                .border(1.5.dp, c.ai.copy(alpha = 0.6f), TurboRadii.full)
-                        )
-                    }
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .clip(TurboRadii.full)
-                            .background(dotColor)
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = stateLabel,
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = stateTextColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (!stopped) {
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = { Graph.scope.launch { Graph.stop() } },
+            Box(
                 modifier = Modifier
-                    .testTag("stop")
-                    .defaultMinSize(minHeight = TurboSpacing.touchMin),
-                shape = TurboRadii.full,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.stop,
-                    contentColor = c.onStop,
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    .size(40.dp)
+                    .industrialCard(
+                        shape = TurboRadii.medium,
+                        bg = c.surfaceContainer,
+                        borderColor = if (isActing || isLocked) c.ai.copy(alpha = 0.55f) else c.outlineVariant,
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Stop,
+                    imageVector = Icons.Rounded.DesktopWindows,
                     contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = stringResource(R.string.stop),
-                    fontFamily = BeVietnamPro,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    letterSpacing = 1.2.sp,
+                    tint = if (isActing || isLocked) c.aiText else c.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
             }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = pcDisplayName(ctx),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = c.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = " · $routePart",
+                        style = TurboType.monoTelemetry,
+                        color = c.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("route"),
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(14.dp)) {
+                        if (isLocked) {
+                            Box(
+                                Modifier
+                                    .size(14.dp)
+                                    .border(1.5.dp, c.ai.copy(alpha = 0.65f), TurboRadii.full)
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .clip(TurboRadii.full)
+                                .background(dotColor)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stateLabel,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = stateTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (!stopped) {
+                Spacer(Modifier.width(8.dp))
+                val stopInteraction = remember { MutableInteractionSource() }
+                Button(
+                    onClick = { Graph.scope.launch { Graph.stop() } },
+                    interactionSource = stopInteraction,
+                    modifier = Modifier
+                        .testTag("stop")
+                        .tactilePress(stopInteraction)
+                        .defaultMinSize(minHeight = TurboSpacing.touchMin),
+                    shape = TurboRadii.medium,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = c.stop,
+                        contentColor = c.onStop,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Stop,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.stop),
+                        fontFamily = JetBrainsMono,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        letterSpacing = 1.sp,
+                    )
+                }
+            }
         }
+        HorizontalDivider(thickness = 1.dp, color = c.outlineVariant)
     }
 }
 
@@ -337,51 +363,53 @@ fun SessionTopHeader() {
         else stringResource(R.string.route_offline)
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = TurboSpacing.gutter, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
+    Column(modifier = Modifier.fillMaxWidth().background(c.bg)) {
+        Row(
             modifier = Modifier
-                .size(40.dp)
-                .clip(TurboRadii.medium)
-                .background(c.surfaceContainerHigh),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = TurboSpacing.gutter, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.DesktopWindows,
-                contentDescription = null,
-                tint = c.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = pcDisplayName(ctx),
-                style = MaterialTheme.typography.titleMedium,
-                color = c.onSurface,
-            )
-            Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .clip(TurboRadii.full)
-                        .background(if (online) c.primary else c.warn)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = routeStr,
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = c.onSurfaceVariant,
-                    modifier = Modifier.testTag("route"),
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .industrialCard(shape = TurboRadii.medium, bg = c.surfaceContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DesktopWindows,
+                    contentDescription = null,
+                    tint = c.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
             }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = pcDisplayName(ctx),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.onSurface,
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .clip(TurboRadii.full)
+                            .background(if (online) c.healthy else c.warn)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = routeStr,
+                        style = TurboType.monoTelemetry,
+                        color = c.onSurfaceVariant,
+                        modifier = Modifier.testTag("route"),
+                    )
+                }
+            }
         }
+        HorizontalDivider(thickness = 1.dp, color = c.outlineVariant)
     }
 }
 
@@ -419,18 +447,18 @@ fun StepperHeader(
         }
         Column(Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.step_of, step, total),
-                style = MaterialTheme.typography.labelMedium,
+                text = stringResource(R.string.step_of, step, total).uppercase(Locale.getDefault()),
+                style = TurboType.monoMicro,
                 color = c.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 for (i in 0 until total) {
                     Box(
                         Modifier
                             .weight(1f)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(1.5.dp))
                             .background(if (i < step) c.primary else c.surfaceContainerHighest)
                     )
                 }
@@ -451,23 +479,26 @@ fun PrimaryButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
+            .tactilePress(interactionSource, enabled = enabled)
             .heightIn(min = minHeight),
-        shape = TurboRadii.full,
+        shape = TurboRadii.medium,
         colors = ButtonDefaults.buttonColors(
             containerColor = color,
             contentColor = fg,
             disabledContainerColor = LocalTurboColors.current.surfaceContainerHighest,
             disabledContentColor = LocalTurboColors.current.muted,
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
     ) {
         if (leadingIcon != null) {
-            Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text(text = text, style = if (minHeight >= 48.dp) TurboType.button else TurboType.buttonSmall)
@@ -487,15 +518,28 @@ fun TonalButton(
     onClick: () -> Unit,
 ) {
     val c = LocalTurboColors.current
-    PrimaryButton(
-        text = text,
-        modifier = modifier,
-        color = c.primaryContainer,
-        fg = c.onPrimaryContainer,
-        leadingIcon = leadingIcon,
-        minHeight = minHeight,
+    val interactionSource = remember { MutableInteractionSource() }
+    OutlinedButton(
         onClick = onClick,
-    )
+        interactionSource = interactionSource,
+        modifier = modifier
+            .fillMaxWidth()
+            .tactilePress(interactionSource)
+            .heightIn(min = minHeight),
+        shape = TurboRadii.medium,
+        border = BorderStroke(1.dp, c.primary.copy(alpha = 0.45f)),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = c.primaryContainer,
+            contentColor = c.onPrimaryContainer,
+        ),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+    ) {
+        if (leadingIcon != null) {
+            Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text = text, style = if (minHeight >= 48.dp) TurboType.button else TurboType.buttonSmall)
+    }
 }
 
 @Composable
@@ -507,18 +551,24 @@ fun GhostButton(
     onClick: () -> Unit,
 ) {
     val c = LocalTurboColors.current
+    val interactionSource = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
+        interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
+            .tactilePress(interactionSource)
             .heightIn(min = minHeight),
-        shape = TurboRadii.full,
+        shape = TurboRadii.medium,
         border = BorderStroke(1.dp, c.outline),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = c.surfaceContainer,
+            contentColor = c.onSurface,
+        ),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
     ) {
         if (leadingIcon != null) {
-            Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text(text = text, style = TurboType.button)
@@ -532,12 +582,15 @@ fun TextActionButton(
     fg: Color = LocalTurboColors.current.primary,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     TextButton(
         onClick = onClick,
+        interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
+            .tactilePress(interactionSource)
             .heightIn(min = TurboSpacing.buttonSecondary),
-        shape = TurboRadii.full,
+        shape = TurboRadii.medium,
         colors = ButtonDefaults.textButtonColors(contentColor = fg),
     ) {
         Text(text = text, style = TurboType.button)
@@ -549,7 +602,7 @@ fun CodeBlock(
     command: String,
     modifier: Modifier = Modifier,
     copyable: Boolean = true,
-    textColor: Color = LocalTurboColors.current.primary,
+    textColor: Color = LocalTurboColors.current.onSurface,
     onCopied: (() -> Unit)? = null,
 ) {
     val c = LocalTurboColors.current
@@ -558,8 +611,12 @@ fun CodeBlock(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(TurboRadii.medium)
-            .background(c.surfaceContainerHigh)
+            .industrialCard(
+                shape = TurboRadii.medium,
+                bg = c.cropBg,
+                borderColor = c.outlineVariant,
+                topHighlight = false,
+            )
             .padding(start = 14.dp, end = if (copyable) 4.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -583,7 +640,7 @@ fun CodeBlock(
                     imageVector = Icons.Rounded.ContentCopy,
                     contentDescription = stringResource(R.string.cd_copy),
                     tint = c.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -601,10 +658,13 @@ fun KeycapRow(keys: List<String>, modifier: Modifier = Modifier) {
         keys.forEachIndexed { index, key ->
             Box(
                 modifier = Modifier
-                    .clip(TurboRadii.extraSmall)
-                    .background(c.surfaceContainerHighest)
-                    .border(1.dp, c.outline, TurboRadii.extraSmall)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .industrialCard(
+                        shape = TurboRadii.extraSmall,
+                        bg = c.surfaceContainerHigh,
+                        borderColor = c.outline,
+                        topHighlight = true,
+                    )
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(text = key, style = TurboType.monoCode, color = c.onSurface)
@@ -612,7 +672,7 @@ fun KeycapRow(keys: List<String>, modifier: Modifier = Modifier) {
             if (index < keys.lastIndex) {
                 Text(
                     text = "+",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    style = TurboType.monoTelemetry,
                     color = c.muted,
                 )
             }
@@ -659,13 +719,13 @@ fun OtpSixBoxInput(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 60.dp)
-                                .clip(TurboRadii.medium)
-                                .background(c.surfaceContainerHigh)
-                                .border(
-                                    width = if (isActiveCell) 2.dp else 1.dp,
-                                    color = if (isActiveCell) c.primary else c.outline,
+                                .heightIn(min = 58.dp)
+                                .industrialCard(
                                     shape = TurboRadii.medium,
+                                    bg = if (isActiveCell) c.surfaceContainerHigh else c.surfaceContainer,
+                                    borderColor = if (isActiveCell) c.primary else if (ch.isNotEmpty()) c.outline else c.outlineVariant,
+                                    borderWidth = if (isActiveCell) 1.5.dp else 1.dp,
+                                    topHighlight = isActiveCell,
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -679,7 +739,7 @@ fun OtpSixBoxInput(
                                 Box(
                                     Modifier
                                         .width(2.dp)
-                                        .height(24.dp)
+                                        .height(22.dp)
                                         .clip(RoundedCornerShape(1.dp))
                                         .background(c.primary)
                                 )
@@ -716,9 +776,9 @@ fun TurboTextField(
         shape = TurboRadii.medium,
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = c.surfaceContainerHigh,
-            unfocusedContainerColor = c.surfaceContainerHigh,
+            unfocusedContainerColor = c.surfaceContainerLow,
             focusedBorderColor = c.primary,
-            unfocusedBorderColor = c.outline,
+            unfocusedBorderColor = c.outlineVariant,
             focusedTextColor = c.onSurface,
             unfocusedTextColor = c.onSurface,
             cursorColor = c.primary,
@@ -735,8 +795,12 @@ fun GroupedListCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(TurboRadii.large)
-            .background(c.surfaceContainer),
+            .industrialCard(
+                shape = TurboRadii.large,
+                bg = c.surfaceContainer,
+                borderColor = c.outlineVariant,
+                topHighlight = true,
+            ),
     ) {
         content()
     }
@@ -780,9 +844,9 @@ fun SettingsListRow(
             imageVector = icon,
             contentDescription = null,
             tint = c.onSurfaceVariant,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(20.dp),
         )
-        Spacer(Modifier.width(18.dp))
+        Spacer(Modifier.width(16.dp))
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -811,7 +875,7 @@ fun SettingsListRow(
                 if (!valueText.isNullOrBlank()) {
                     Text(
                         text = valueText,
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        style = TurboType.monoTelemetry,
                         color = valueColor,
                         textAlign = TextAlign.End,
                         modifier = Modifier.widthIn(max = if (showChevron) 118.dp else 140.dp),
@@ -857,9 +921,9 @@ fun SettingsToggleRow(
             imageVector = icon,
             contentDescription = null,
             tint = c.onSurfaceVariant,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(20.dp),
         )
-        Spacer(Modifier.width(18.dp))
+        Spacer(Modifier.width(16.dp))
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -886,8 +950,8 @@ fun SettingsToggleRow(
                 checkedThumbColor = c.onPrimary,
                 checkedTrackColor = c.primary,
                 checkedBorderColor = c.primary,
-                uncheckedThumbColor = c.outline,
-                uncheckedTrackColor = c.surfaceContainerHighest,
+                uncheckedThumbColor = c.onSurfaceVariant,
+                uncheckedTrackColor = c.surfaceContainerHigh,
                 uncheckedBorderColor = c.outline,
             ),
         )
@@ -901,75 +965,91 @@ fun TurboNavBar(
     onSelect: (Tab) -> Unit,
 ) {
     val c = LocalTurboColors.current
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(c.surfaceContainer)
-            .navigationBarsPadding()
-            .padding(vertical = 6.dp),
+            .background(c.surfaceContainer),
     ) {
-        Tab.entries.forEach { t ->
-            val selected = t == active
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 56.dp)
-                    .testTag("tab_${t.name}")
-                    .selectable(
-                        selected = selected,
-                        role = Role.Tab,
-                        onClick = { onSelect(t) },
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 56.dp, height = 32.dp)
-                            .clip(TurboRadii.full)
-                            .background(if (selected) c.primaryContainer else Color.Transparent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = t.icon(selected),
-                            contentDescription = null,
-                            tint = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                    if (t == Tab.APPROVALS && pendingCount > 0) {
+        HorizontalDivider(thickness = 1.dp, color = c.outlineVariant)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(vertical = 6.dp),
+        ) {
+            Tab.entries.forEach { t ->
+                val selected = t == active
+                val interactionSource = remember { MutableInteractionSource() }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 56.dp)
+                        .testTag("tab_${t.name}")
+                        .tactilePress(interactionSource, pressedScale = 0.96f)
+                        .selectable(
+                            selected = selected,
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelect(t) },
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Box(
                             modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(end = 6.dp)
-                                .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
-                                .clip(TurboRadii.full)
-                                .background(c.warn)
-                                .padding(horizontal = 4.dp),
+                                .size(width = 52.dp, height = 30.dp)
+                                .clip(TurboRadii.small)
+                                .background(if (selected) c.primaryContainer else Color.Transparent)
+                                .then(
+                                    if (selected) Modifier.border(1.dp, c.primary.copy(alpha = 0.45f), TurboRadii.small)
+                                    else Modifier
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = pendingCount.toString(),
-                                color = c.onWarn,
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                fontFamily = BeVietnamPro,
-                                fontWeight = FontWeight.Bold,
+                            Icon(
+                                imageVector = t.icon(selected),
+                                contentDescription = null,
+                                tint = if (selected) c.primary else c.onSurfaceVariant,
+                                modifier = Modifier.size(21.dp),
                             )
                         }
+                        if (t == Tab.APPROVALS && pendingCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(end = 4.dp)
+                                    .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                                    .clip(TurboRadii.extraSmall)
+                                    .background(c.warn)
+                                    .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = pendingCount.toString(),
+                                    color = c.onWarn,
+                                    style = TurboType.monoTelemetry.copy(
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                )
+                            }
+                        }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(t.label),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = if (selected) c.onSurface else c.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(t.label),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    color = if (selected) c.onSurface else c.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }

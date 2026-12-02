@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -177,16 +178,20 @@ fun StopCard(modifier: Modifier = Modifier) {
     ) {
         Box(
             modifier = Modifier
-                .size(80.dp)
-                .clip(TurboRadii.full)
-                .background(c.stopContainer),
+                .size(72.dp)
+                .industrialCard(
+                    shape = TurboRadii.large,
+                    bg = c.stopContainer,
+                    borderColor = c.stop.copy(alpha = 0.45f),
+                    topHighlight = false,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Rounded.StopCircle,
                 contentDescription = null,
                 tint = c.stopText,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(36.dp),
             )
         }
         Spacer(Modifier.height(14.dp))
@@ -218,8 +223,7 @@ fun StopCard(modifier: Modifier = Modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(TurboRadii.large)
-                .background(c.surfaceContainer)
+                .industrialCard(shape = TurboRadii.large)
                 .padding(TurboSpacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -316,15 +320,16 @@ private fun PlayerOverlayPill(
     val c = LocalTurboColors.current
     Row(
         modifier = modifier
-            .clip(TurboRadii.full)
+            .clip(TurboRadii.small)
             .background(c.playerPillBg)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .border(1.dp, c.outlineVariant, TurboRadii.small)
+            .padding(horizontal = 9.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dotColor != null) {
             Box(
                 Modifier
-                    .size(8.dp)
+                    .size(7.dp)
                     .clip(TurboRadii.full)
                     .background(dotColor)
             )
@@ -341,7 +346,7 @@ private fun PlayerOverlayPill(
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = TurboType.monoTelemetry.copy(fontWeight = FontWeight.SemiBold),
             color = c.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -430,25 +435,33 @@ private fun FpsMenuButton(modifier: Modifier = Modifier) {
     val hubMax by Graph.screenViewMaxFps.collectAsState()
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
+        val fpsInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .heightIn(min = TurboSpacing.touchMin)
-                .clip(TurboRadii.full)
-                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.cd_player_fps)) { open = true }
+                .tactilePress(fpsInteraction)
+                .clip(TurboRadii.small)
+                .clickable(
+                    interactionSource = fpsInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.cd_player_fps),
+                ) { open = true }
                 .testTag("playerFps"),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 modifier = Modifier
-                    .height(36.dp)
-                    .clip(TurboRadii.full)
+                    .height(34.dp)
+                    .clip(TurboRadii.small)
                     .background(c.playerPillBg)
+                    .border(1.dp, c.outlineVariant, TurboRadii.small)
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = stringResource(R.string.player_fps_short, formatFps(minOf(userFps, hubMax))),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = TurboType.monoTelemetry,
                     color = c.onSurface,
                 )
             }
@@ -481,25 +494,33 @@ private fun PlayerRoundIconButton(
     circleSizeDp: Int = 36,
 ) {
     val c = LocalTurboColors.current
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(TurboSpacing.touchMin)
-            .clip(TurboRadii.full)
-            .clickable(role = Role.Button, onClick = onClick),
+            .tactilePress(interactionSource)
+            .clip(TurboRadii.small)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
                 .size(circleSizeDp.dp)
-                .clip(TurboRadii.full)
-                .background(c.playerPillBg),
+                .clip(TurboRadii.small)
+                .background(c.playerPillBg)
+                .border(1.dp, c.outlineVariant, TurboRadii.small),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = c.onSurface,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(19.dp),
             )
         }
     }
@@ -750,19 +771,22 @@ fun FullScreenPlayerOverlay(
 
             // Top-right STOP button
             if (!stopped) {
+                val stopFsInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = { Graph.scope.launch { Graph.stop() } },
+                    interactionSource = stopFsInteraction,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(14.dp)
+                        .tactilePress(stopFsInteraction)
                         .defaultMinSize(minHeight = TurboSpacing.touchMin)
                         .testTag("stop"),
-                    shape = TurboRadii.full,
+                    shape = TurboRadii.medium,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = c.stop,
                         contentColor = c.onStop,
                     ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Stop,
@@ -772,10 +796,10 @@ fun FullScreenPlayerOverlay(
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = stringResource(R.string.stop),
-                        fontFamily = BeVietnamPro,
+                        fontFamily = JetBrainsMono,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        letterSpacing = 1.2.sp,
+                        fontSize = 13.sp,
+                        letterSpacing = 1.sp,
                     )
                 }
             }
@@ -1324,8 +1348,7 @@ fun WorkTab(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(TurboRadii.large)
-                        .background(c.surfaceContainer)
+                        .industrialCard(shape = TurboRadii.large)
                         .padding(TurboSpacing.cardPadding),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -1453,7 +1476,7 @@ fun WorkTab(
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = null,
-                                    tint = c.primary,
+                                    tint = c.healthy,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -1471,7 +1494,7 @@ fun WorkTab(
                                         else -> stringResource(R.string.viec_status_done_plain)
                                     },
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = c.primary,
+                                    color = c.healthy,
                                 )
                             }
                         }
@@ -1520,15 +1543,24 @@ fun WorkTab(
 
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             val copyTarget = answer ?: promptText
                             val copyLabel = stringResource(R.string.cd_copy)
+                            val copyInteraction = remember { MutableInteractionSource() }
                             Row(
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = TurboSpacing.touchMin)
-                                    .clip(TurboRadii.full)
-                                    .clickable(enabled = copyTarget.isNotBlank(), role = Role.Button) {
+                                    .tactilePress(copyInteraction, enabled = copyTarget.isNotBlank())
+                                    .clip(TurboRadii.small)
+                                    .background(c.surfaceContainerHigh)
+                                    .border(1.dp, c.outlineVariant, TurboRadii.small)
+                                    .clickable(
+                                        enabled = copyTarget.isNotBlank(),
+                                        interactionSource = copyInteraction,
+                                        indication = null,
+                                        role = Role.Button,
+                                    ) {
                                         copyPlainText(ctx, copyLabel, copyTarget)
                                         copiedFeedback = true
                                     }
@@ -1538,24 +1570,33 @@ fun WorkTab(
                                 Icon(
                                     imageVector = if (copiedFeedback) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
                                     contentDescription = null,
-                                    tint = c.primary,
-                                    modifier = Modifier.size(18.dp),
+                                    tint = if (copiedFeedback) c.healthy else c.onSurface,
+                                    modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(if (copiedFeedback) R.string.copied_toast else R.string.cd_copy),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = c.primary,
+                                    color = if (copiedFeedback) c.healthy else c.onSurface,
                                 )
                             }
 
                             if (promptText.isNotBlank()) {
                                 val canRerun = !sending && !taskRunning && !stopped
+                                val rerunInteraction = remember { MutableInteractionSource() }
                                 Row(
                                     modifier = Modifier
                                         .defaultMinSize(minHeight = TurboSpacing.touchMin)
-                                        .clip(TurboRadii.full)
-                                        .clickable(enabled = canRerun, role = Role.Button) {
+                                        .tactilePress(rerunInteraction, enabled = canRerun)
+                                        .clip(TurboRadii.small)
+                                        .background(c.surfaceContainerHigh)
+                                        .border(1.dp, c.outlineVariant, TurboRadii.small)
+                                        .clickable(
+                                            enabled = canRerun,
+                                            interactionSource = rerunInteraction,
+                                            indication = null,
+                                            role = Role.Button,
+                                        ) {
                                             submitTask(promptText)
                                         }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1565,13 +1606,13 @@ fun WorkTab(
                                         imageVector = Icons.Rounded.Refresh,
                                         contentDescription = null,
                                         tint = if (canRerun) c.primary else c.muted,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = stringResource(R.string.viec_rerun),
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (canRerun) c.primary else c.muted,
+                                        color = if (canRerun) c.onSurface else c.muted,
                                     )
                                 }
                             }
@@ -1585,8 +1626,12 @@ fun WorkTab(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(TurboRadii.medium)
-                        .background(c.surfaceContainerLow),
+                        .industrialCard(
+                            shape = TurboRadii.medium,
+                            bg = c.surfaceContainerLow,
+                            borderColor = c.outlineVariant,
+                            topHighlight = false,
+                        ),
                 ) {
                     Row(
                         modifier = Modifier
@@ -1717,11 +1762,7 @@ fun WorkTab(
 
             if (recent.isNotEmpty() || !showTaskCard) {
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.home_recent),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = c.onSurface,
-                )
+                SectionHeader(text = stringResource(R.string.home_recent))
                 if (recent.isEmpty()) {
                     Text(
                         text = stringResource(R.string.home_no_recent),
@@ -1746,7 +1787,7 @@ fun WorkTab(
                             val icon: ImageVector
                             val iconTint: Color
                             when (st) {
-                                "done" -> { icon = Icons.Rounded.CheckCircle; iconTint = c.primary }
+                                "done" -> { icon = Icons.Rounded.CheckCircle; iconTint = c.healthy }
                                 "stopped" -> { icon = Icons.Rounded.StopCircle; iconTint = c.stopText }
                                 "failed" -> { icon = Icons.Rounded.Error; iconTint = c.stopText }
                                 else -> { icon = Icons.Rounded.Schedule; iconTint = c.aiText }
@@ -1821,10 +1862,10 @@ fun WorkTab(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = TurboSpacing.touchMin)
-                            .clip(RoundedCornerShape(24.dp))
+                            .clip(TurboRadii.medium)
                             .background(c.surfaceContainer)
-                            .border(1.dp, c.outlineVariant, RoundedCornerShape(24.dp))
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .border(1.dp, c.outlineVariant, TurboRadii.medium)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                             .testTag("taskInput"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1853,9 +1894,10 @@ fun WorkTab(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = TurboSpacing.touchMin)
-                            .clip(RoundedCornerShape(24.dp))
+                            .clip(TurboRadii.medium)
                             .background(c.surfaceContainerHigh)
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .border(1.dp, c.outlineVariant, TurboRadii.medium)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (composerText.isEmpty()) {
@@ -1879,13 +1921,16 @@ fun WorkTab(
                 }
 
                 val canSend = !composerBusy && composerText.trim().isNotEmpty()
+                val sendInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = { submitTask(composerText) },
                     enabled = canSend,
+                    interactionSource = sendInteraction,
                     modifier = Modifier
                         .size(TurboSpacing.touchMin)
+                        .tactilePress(sendInteraction, enabled = canSend)
                         .testTag("sendTask"),
-                    shape = TurboRadii.full,
+                    shape = TurboRadii.medium,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = c.primary,
                         contentColor = c.onPrimary,
@@ -1963,16 +2008,17 @@ fun ApprovalsTab(activity: FragmentActivity) {
                 val left = (first.expiresAt - now).toLong().coerceAtLeast(0L)
                 Row(
                     modifier = Modifier
-                        .clip(TurboRadii.full)
+                        .clip(TurboRadii.small)
                         .background(c.warnContainer)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .border(1.dp, c.warn.copy(alpha = 0.45f), TurboRadii.small)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Timer,
                         contentDescription = null,
                         tint = c.onWarnContainer,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
@@ -1988,8 +2034,7 @@ fun ApprovalsTab(activity: FragmentActivity) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(TurboRadii.large)
-                    .background(c.surfaceContainer)
+                    .industrialCard(shape = TurboRadii.large)
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -2015,22 +2060,22 @@ fun ApprovalsTab(activity: FragmentActivity) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("approval")
-                        .clip(TurboRadii.largeIncreased)
-                        .background(c.surfaceContainer)
+                        .industrialCard(shape = TurboRadii.large)
                         .padding(TurboSpacing.cardPadding),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (a.fromClaudeCode) {
                         Box(
                             modifier = Modifier
-                                .clip(TurboRadii.full)
+                                .clip(TurboRadii.extraSmall)
                                 .background(c.primaryContainer)
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .border(1.dp, c.primary.copy(alpha = 0.4f), TurboRadii.extraSmall)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
                                 .testTag("ccSourceChip"),
                         ) {
                             Text(
                                 text = stringResource(R.string.appr_source_cc),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = TurboType.monoTelemetry,
                                 color = c.onPrimaryContainer,
                             )
                         }
@@ -2040,9 +2085,10 @@ fun ApprovalsTab(activity: FragmentActivity) {
                         val left = (a.expiresAt - now).toLong().coerceAtLeast(0L)
                         Row(
                             modifier = Modifier
-                                .clip(TurboRadii.full)
+                                .clip(TurboRadii.small)
                                 .background(c.warnContainer)
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                .border(1.dp, c.warn.copy(alpha = 0.45f), TurboRadii.small)
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -2095,6 +2141,7 @@ fun ApprovalsTab(activity: FragmentActivity) {
                                 .fillMaxWidth()
                                 .clip(TurboRadii.medium)
                                 .background(c.cropBg)
+                                .border(1.dp, c.outlineVariant, TurboRadii.medium)
                                 .padding(12.dp)
                                 .testTag("approvalDetail"),
                         )
@@ -2111,6 +2158,7 @@ fun ApprovalsTab(activity: FragmentActivity) {
                                     .heightIn(min = 64.dp, max = 168.dp)
                                     .clip(TurboRadii.medium)
                                     .background(c.cropBg)
+                                    .border(1.dp, c.outlineVariant, TurboRadii.medium)
                                     .testTag("crop"),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -2310,16 +2358,15 @@ fun ReportTab(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(TurboRadii.full)
-                        .background(c.surfaceContainerHigh),
+                        .size(38.dp)
+                        .industrialCard(shape = TurboRadii.small, bg = c.surfaceContainerHigh),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = stringResource(R.string.audit_refresh),
                         tint = c.onSurface,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -2335,32 +2382,28 @@ fun ReportTab(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(TurboRadii.full)
-                .border(1.dp, c.outline, TurboRadii.full),
+                .clip(TurboRadii.medium)
+                .background(c.surfaceContainer)
+                .border(1.dp, c.outlineVariant, TurboRadii.medium)
+                .padding(3.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             segments.forEachIndexed { idx, label ->
                 val selected = activeSeg == idx
-                if (idx > 0) {
-                    Box(
-                        Modifier
-                            .width(1.dp)
-                            .height(28.dp)
-                            .background(c.outline)
-                    )
-                }
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = TurboSpacing.touchMin)
-                        .clip(TurboRadii.full)
+                        .heightIn(min = 42.dp)
+                        .clip(TurboRadii.small)
                         .background(if (selected) c.primaryContainer else Color.Transparent)
+                        .then(if (selected) Modifier.border(1.dp, c.primary.copy(alpha = 0.45f), TurboRadii.small) else Modifier)
                         .selectable(
                             selected = selected,
                             role = Role.Tab,
                             onClick = { setSeg(idx) },
                         )
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -2369,7 +2412,7 @@ fun ReportTab(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = null,
                             tint = c.onPrimaryContainer,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(6.dp))
                     }
@@ -2378,7 +2421,7 @@ fun ReportTab(
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         ),
-                        color = if (selected) c.onPrimaryContainer else c.onSurface,
+                        color = if (selected) c.onPrimaryContainer else c.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -2451,8 +2494,12 @@ private fun ReportOverviewSection(
                         modifier = Modifier
                             .heightIn(min = 32.dp)
                             .clip(TurboRadii.small)
-                            .background(if (selected) c.primaryContainer else Color.Transparent)
-                            .then(if (!selected) Modifier.border(1.dp, c.outline, TurboRadii.small) else Modifier)
+                            .background(if (selected) c.primaryContainer else c.surfaceContainer)
+                            .border(
+                                1.dp,
+                                if (selected) c.primary.copy(alpha = 0.5f) else c.outlineVariant,
+                                TurboRadii.small,
+                            )
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -2513,7 +2560,7 @@ private fun ReportOverviewSection(
 
         val totals = currentReport.totals
         val tileItems = listOf(
-            Triple(Icons.Rounded.CheckCircle, c.primary, fmtInt(totals.done.toLong()) to stringResource(R.string.report_tile_done)),
+            Triple(Icons.Rounded.CheckCircle, c.healthy, fmtInt(totals.done.toLong()) to stringResource(R.string.report_tile_done)),
             Triple(Icons.Rounded.StopCircle, c.stopText, fmtInt(totals.stoppedOrFailed.toLong()) to stringResource(R.string.report_tile_failed)),
             Triple(Icons.Rounded.Schedule, c.onSurfaceVariant, fmtReportDuration(ctx, totals.seconds) to stringResource(R.string.report_tile_time)),
         )
@@ -2530,8 +2577,7 @@ private fun ReportOverviewSection(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(TurboRadii.large)
-                            .background(c.surfaceContainer)
+                            .industrialCard(shape = TurboRadii.large)
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -2573,8 +2619,7 @@ private fun ReportOverviewSection(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 104.dp)
-                            .clip(TurboRadii.large)
-                            .background(c.surfaceContainer)
+                            .industrialCard(shape = TurboRadii.large)
                             .padding(14.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -2610,8 +2655,7 @@ private fun ReportOverviewSection(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(TurboRadii.large)
-                .background(c.surfaceContainer)
+                .industrialCard(shape = TurboRadii.large)
                 .padding(TurboSpacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -2774,11 +2818,7 @@ private fun ReportOverviewSection(
         }
 
         // Tokens in plain words + helper sentence + optional API cost
-        Text(
-            text = stringResource(R.string.report_tokens_section),
-            style = MaterialTheme.typography.titleMedium,
-            color = c.onSurface,
-        )
+        SectionHeader(text = stringResource(R.string.report_tokens_section))
 
         val tokenHeadline = when {
             totals.totalTokens <= 0L -> stringResource(R.string.report_tokens_zero)
@@ -2790,8 +2830,7 @@ private fun ReportOverviewSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("usage")
-                .clip(TurboRadii.large)
-                .background(c.surfaceContainer)
+                .industrialCard(shape = TurboRadii.large)
                 .padding(TurboSpacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -2819,7 +2858,7 @@ private fun ReportOverviewSection(
             if (showApiCost) {
                 Text(
                     text = stringResource(R.string.report_cost_line, "%.2f".format(totals.costUsd)),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = TurboType.monoTelemetry,
                     color = c.primary,
                     modifier = Modifier.testTag("apiCostLine"),
                 )
@@ -2827,11 +2866,7 @@ private fun ReportOverviewSection(
         }
 
         // Top apps
-        Text(
-            text = stringResource(R.string.report_apps_section),
-            style = MaterialTheme.typography.titleMedium,
-            color = c.onSurface,
-        )
+        SectionHeader(text = stringResource(R.string.report_apps_section))
 
         if (currentReport.topApps.isEmpty()) {
             Text(
@@ -2871,7 +2906,9 @@ private fun ReportOverviewSection(
                         Box(
                             modifier = Modifier
                                 .width(88.dp)
-                                .height(8.dp),
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(c.surfaceContainerHigh),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             val ratio = (appItem.count.toFloat() / maxAppCount.toFloat()).coerceIn(0.08f, 1f)
@@ -2879,14 +2916,14 @@ private fun ReportOverviewSection(
                                 Modifier
                                     .fillMaxWidth(ratio)
                                     .fillMaxHeight()
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(c.chartBar)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(c.primary)
                             )
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(
                             text = stringResource(R.string.report_app_count, appItem.count),
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            style = TurboType.monoTelemetry,
                             color = c.onSurfaceVariant,
                         )
                     }
@@ -3126,16 +3163,20 @@ private fun AuditLogSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("auditChain")
-                .clip(TurboRadii.large)
-                .background(if (chainValid) c.primaryContainer else c.stopContainer)
+                .industrialCard(
+                    shape = TurboRadii.large,
+                    bg = if (chainValid) c.healthyContainer else c.stopContainer,
+                    borderColor = if (chainValid) c.healthy.copy(alpha = 0.45f) else c.stop.copy(alpha = 0.45f),
+                    topHighlight = false,
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = if (chainValid) Icons.Rounded.VerifiedUser else Icons.Rounded.Error,
                 contentDescription = null,
-                tint = if (chainValid) c.onPrimaryContainer else c.onStopContainer,
-                modifier = Modifier.size(24.dp),
+                tint = if (chainValid) c.onHealthyContainer else c.onStopContainer,
+                modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -3146,13 +3187,13 @@ private fun AuditLogSection(
                         stringResource(R.string.audit_bad)
                     },
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (chainValid) c.onPrimaryContainer else c.onStopContainer,
+                    color = if (chainValid) c.onHealthyContainer else c.onStopContainer,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.audit_foot),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (chainValid) c.onPrimaryContainer else c.onStopContainer,
+                    color = if (chainValid) c.onHealthyContainer.copy(alpha = 0.85f) else c.onStopContainer.copy(alpha = 0.85f),
                 )
             }
         }
@@ -3175,8 +3216,12 @@ private fun AuditLogSection(
                         modifier = Modifier
                             .heightIn(min = 32.dp)
                             .clip(TurboRadii.small)
-                            .background(if (selected) c.primaryContainer else Color.Transparent)
-                            .then(if (!selected) Modifier.border(1.dp, c.outline, TurboRadii.small) else Modifier)
+                            .background(if (selected) c.primaryContainer else c.surfaceContainer)
+                            .border(
+                                1.dp,
+                                if (selected) c.primary.copy(alpha = 0.5f) else c.outlineVariant,
+                                TurboRadii.small,
+                            )
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -3229,10 +3274,8 @@ private fun AuditLogSection(
                     if (showDayHeader) {
                         val dayLabel = if (isSameDay(curCal, todayCal)) todayStr else dateFmt.format(Date(tsMs))
                         item(key = "day_${idx}_$dayLabel") {
-                            Text(
+                            SectionHeader(
                                 text = dayLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = c.onSurfaceVariant,
                                 modifier = Modifier.padding(top = if (idx == 0) 0.dp else 12.dp, bottom = 6.dp),
                             )
                         }
@@ -3595,28 +3638,29 @@ fun SettingsTab(activity: FragmentActivity, onUnpair: () -> Unit) {
         )
 
         // Group 1 (v3 Screen 16): Security · set on the PC
-        Text(
+        SectionHeader(
             text = stringResource(R.string.set_g_security),
-            style = MaterialTheme.typography.labelLarge,
-            color = c.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(TurboRadii.large)
-                .background(c.surfaceContainerHigh)
+                .industrialCard(
+                    shape = TurboRadii.large,
+                    bg = c.surfaceContainerHigh,
+                    borderColor = c.outlineVariant,
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.Top,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Shield,
                 contentDescription = null,
-                tint = c.onPrimaryContainer,
+                tint = c.primary,
                 modifier = Modifier
                     .padding(top = 1.dp)
-                    .size(22.dp),
+                    .size(20.dp),
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -3748,12 +3792,8 @@ fun SettingsTab(activity: FragmentActivity, onUnpair: () -> Unit) {
         }
 
         // Group 2: On this phone
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.set_g_phone),
-            style = MaterialTheme.typography.labelLarge,
-            color = c.onSurfaceVariant,
-        )
+        Spacer(Modifier.height(8.dp))
+        SectionHeader(text = stringResource(R.string.set_g_phone))
         GroupedListCard {
             SettingsListRow(
                 icon = Icons.Rounded.Language,
@@ -3794,16 +3834,11 @@ fun SettingsTab(activity: FragmentActivity, onUnpair: () -> Unit) {
 
         // Group 3: Connection
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.set_conn),
-            style = MaterialTheme.typography.labelLarge,
-            color = c.onSurfaceVariant,
-        )
+        SectionHeader(text = stringResource(R.string.set_conn))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(TurboRadii.large)
-                .background(c.surfaceContainer)
+                .industrialCard(shape = TurboRadii.large)
                 .padding(TurboSpacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -3847,16 +3882,11 @@ fun SettingsTab(activity: FragmentActivity, onUnpair: () -> Unit) {
 
         // Group 4: Wake PC
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.set_wake),
-            style = MaterialTheme.typography.labelLarge,
-            color = c.onSurfaceVariant,
-        )
+        SectionHeader(text = stringResource(R.string.set_wake))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(TurboRadii.large)
-                .background(c.surfaceContainer)
+                .industrialCard(shape = TurboRadii.large)
                 .padding(TurboSpacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -3908,6 +3938,7 @@ fun SettingsTab(activity: FragmentActivity, onUnpair: () -> Unit) {
         }
 
         Spacer(Modifier.height(8.dp))
+        val unpairInteraction = remember { MutableInteractionSource() }
         OutlinedButton(
             onClick = {
                 scope.launch {
@@ -3915,13 +3946,18 @@ fun SettingsTab(activity: FragmentActivity, onUnpair: () -> Unit) {
                     onUnpair()
                 }
             },
+            interactionSource = unpairInteraction,
             modifier = Modifier
                 .fillMaxWidth()
+                .tactilePress(unpairInteraction)
                 .heightIn(min = TurboSpacing.buttonSecondary)
                 .testTag("unpair"),
-            shape = TurboRadii.full,
-            border = BorderStroke(1.dp, c.outline),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = c.stopText),
+            shape = TurboRadii.medium,
+            border = BorderStroke(1.dp, c.stop.copy(alpha = 0.5f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = c.stopContainer.copy(alpha = 0.5f),
+                contentColor = c.stopText,
+            ),
         ) {
             Icon(
                 imageVector = Icons.Rounded.LinkOff,
@@ -3970,8 +4006,7 @@ fun CfLogin(onDone: () -> Unit) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(TurboRadii.large)
-                        .background(c.surfaceContainer)
+                        .industrialCard(shape = TurboRadii.large)
                         .padding(24.dp)
                         .testTag("cfEmpty"),
                     horizontalAlignment = Alignment.CenterHorizontally,

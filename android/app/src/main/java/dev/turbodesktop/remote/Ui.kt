@@ -203,13 +203,13 @@ fun Main(
         stopped -> Modifier
         effectiveIndicator == "input_locked" -> Modifier.drawWithContent {
             drawContent()
-            val glowW = 18.dp.toPx()
-            val crispW = 6.dp.toPx()
+            val glowW = 14.dp.toPx()
+            val crispW = 5.dp.toPx()
             drawRoundRect(
-                color = aiColor.copy(alpha = 0.28f),
+                color = aiColor.copy(alpha = 0.24f),
                 topLeft = Offset(glowW / 2f, glowW / 2f),
                 size = Size((size.width - glowW).coerceAtLeast(0f), (size.height - glowW).coerceAtLeast(0f)),
-                cornerRadius = CornerRadius(20.dp.toPx(), 20.dp.toPx()),
+                cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
                 style = Stroke(width = glowW),
             )
             drawRect(
@@ -221,13 +221,13 @@ fun Main(
         }
         effectiveIndicator == "acting" -> Modifier.drawWithContent {
             drawContent()
-            val glowW = 14.dp.toPx()
+            val glowW = 10.dp.toPx()
             val crispW = 3.dp.toPx()
             drawRoundRect(
-                color = aiColor.copy(alpha = 0.22f * (pulseState?.value ?: 1f)),
+                color = aiColor.copy(alpha = 0.20f * (pulseState?.value ?: 1f)),
                 topLeft = Offset(glowW / 2f, glowW / 2f),
                 size = Size((size.width - glowW).coerceAtLeast(0f), (size.height - glowW).coerceAtLeast(0f)),
-                cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx()),
+                cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
                 style = Stroke(width = glowW),
             )
             drawRect(
