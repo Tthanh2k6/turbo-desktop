@@ -21,6 +21,7 @@ class Device:
     pub: str  # b64 SPKI, plain device key (ordinary signed requests)
     paired_at: float
     auth_pub: str = ""  # b64 SPKI, biometric-gated key (session start, approvals)
+    totp_verified_at: float = 0.0  # >0 once this device completed 2FA at least once (used by totp_mode="once")
 
 
 def _atomic_write(path: Path, data: bytes) -> None:
@@ -82,6 +83,13 @@ class SecretStore:
 
     def get_device(self, device_id: str) -> Device | None:
         return self._devices.get(device_id)
+
+    def mark_device_totp_verified(self, device_id: str, ts: float) -> None:
+        with self._lock:
+            dev = self._devices.get(device_id)
+            if dev is not None and dev.totp_verified_at <= 0:
+                dev.totp_verified_at = float(ts)
+                self._save_devices()
 
     def list_devices(self) -> list[Device]:
         return list(self._devices.values())

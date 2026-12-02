@@ -18,7 +18,7 @@ import uvicorn
 from . import config as cfgmod, screen
 from .app import Settings, create_app
 from .audit import AuditLog
-from .runners import ClaudeRunner, FakeRunner, GenericRunner, find_claude
+from .runners import AgyRunner, AlternatingRunner, ClaudeRunner, FakeRunner, GenericRunner, find_claude
 from .store import SecretStore
 from .sysstate import mcp_system_state
 
@@ -133,6 +133,19 @@ def build_settings(cfg: dict, dd: Path, runner_kind: str, public_url: str | None
     mcp = mcp_config or agent.get("mcp_config") or (default_mcp_config(dd) if runner_kind != "fake" else None)
     if runner_kind == "fake":
         factory = FakeRunner
+    elif agent["mode"] == "alternate-claude-agy":
+        env = agent_env(cfg, dd)
+        claude_runner = ClaudeRunner(hub_local, internal, mcp, command=agent.get("command") or None,
+                                     system_prompt=agent.get("system_prompt") or None, model=agent.get("model") or None,
+                                     server_env=env, data_dir=dd)
+        agy_runner = AgyRunner(system_prompt=agent.get("system_prompt") or None,
+                               model=agent.get("agy_model") or None, server_env=env)
+        runner = AlternatingRunner([("claude", claude_runner), ("agy", agy_runner)])
+        factory = lambda: runner  # noqa: E731  reused across tasks so round-robin state & warm sessions persist
+    elif agent["mode"] == "agy-stream-json":
+        runner = AgyRunner(command=agent.get("command") or None, system_prompt=agent.get("system_prompt") or None,
+                           model=agent.get("agy_model") or None, server_env=agent_env(cfg, dd))
+        factory = lambda: runner  # noqa: E731
     elif agent["mode"] == "claude-stream-json":
         runner = ClaudeRunner(hub_local, internal, mcp, command=agent.get("command") or None,
                               system_prompt=agent.get("system_prompt") or None, model=agent.get("model") or None,
@@ -161,7 +174,8 @@ def build_settings(cfg: dict, dd: Path, runner_kind: str, public_url: str | None
                 "screenView": {"enabled": sv_enabled, "maxFps": sv_max_fps},
                 "border": bool(cfg["indicator"]["border"]), "cfAccess": bool(cfg["cloudflare"]["require_access"]),
                 "ask": cfg["approval"]["enabled"]}, totp_required=bool(cfg["auth"]["totp"]),
-        biometric_required=bool(cfg["auth"]["biometric"]), persist_sessions=bool(cfg["session"].get("persist", False)), connections=conns,
+        totp_mode=str(cfg["auth"].get("totp_mode", "once")),
+        biometric_required=bool(cfg["auth"]["biometric"]), persist_sessions=bool(cfg["session"].get("persist", True)), connections=conns,
         require_access_header=bool(cfg["cloudflare"]["require_access"]),
         remote_task_lock=remote_task, max_task_minutes=max_task_min,
         screen_view_enabled=sv_enabled, screen_view_max_fps=float(sv_max_fps),

@@ -3638,6 +3638,38 @@ fun SettingsTab(activity: FragmentActivity, onUnpair: () -> Unit) {
         val strAlwaysOn = stringResource(R.string.val_always_on)
         val strOn = stringResource(R.string.val_on)
         val strOff = stringResource(R.string.val_off)
+        val currentAuthMode by Graph.authMode.collectAsState()
+        val needsAuth by Graph.needs.collectAsState()
+
+        val authOptions = listOf(
+            Triple("pin_bio", "Vân tay / Mã PIN", "Không cần 2FA, mở nhanh bằng vân tay hoặc PIN máy"),
+            Triple("totp_once", "2FA 1 lần duy nhất", "Nhập mã 2FA 1 lần đầu trên máy này, lần sau dùng vân tay / PIN"),
+            Triple("one_tap", "Mở nhanh 1 chạm", "Không hỏi 2FA hay vân tay (chỉ máy đã ghép mới vào được)"),
+            Triple("totp_every", "2FA mỗi phiên", "Hỏi mã 2FA mỗi khi hết phiên (bảo mật tối đa)"),
+        )
+        GroupedListCard {
+            authOptions.forEachIndexed { idx, (modeKey, label, desc) ->
+                if (idx > 0) InsetDivider()
+                val active = currentAuthMode == modeKey
+                SettingsListRow(
+                    icon = if (modeKey == "pin_bio") Icons.Rounded.Fingerprint
+                    else if (modeKey == "one_tap") Icons.Rounded.LockOpen
+                    else Icons.Rounded.Password,
+                    title = label,
+                    subtitle = desc,
+                    valueText = if (active) "Đang dùng" else "",
+                    valueColor = if (active) c.primary else c.onSurfaceVariant,
+                    onClick = if (active) null else ({
+                        scope.launch {
+                            runWithBiometricIfNeeded(activity, needsAuth.biometric) {
+                                Graph.setAuthMode(modeKey)
+                            }
+                        }
+                    }),
+                    modifier = Modifier.testTag("auth_mode_$modeKey"),
+                )
+            }
+        }
 
         GroupedListCard {
             SettingsListRow(

@@ -166,6 +166,7 @@ object Graph {
     val reportLoading = MutableStateFlow(false)
     val reportError = MutableStateFlow(false)
     val showApiCost = MutableStateFlow(false)
+    val authMode = MutableStateFlow("totp_once")
     private var conn: Job? = null
     private var lastSeq = 0L
     @Volatile private var hubStartedMs = 0L
@@ -275,16 +276,41 @@ object Graph {
 
     // ---------------------------------------------------------------- session
     suspend fun openSession(totp: String): Boolean = try {
-        val r = client.call("POST", "/session/start", JSONObject().put("totp", totp.trim()), strong = true, session = false)
+        val r = client.call(
+            "POST",
+            "/session/start",
+            JSONObject().put("totp", totp.trim()),
+            strong = needs.value.biometric,
+            session = false,
+        )
         if (r.status == 200) {
             val j = r.json()
             prefs.sessionId = j.getString("sessionId"); prefs.sessionExp = j.getLong("expiresAt")
             sessionId.value = prefs.sessionId; sessionExp.value = prefs.sessionExp; stopped.value = j.optBoolean("stopped")
+            j.optString("authMode").takeIf { it.isNotBlank() }?.let { authMode.value = it }
             status.value = app.getString(R.string.st_session_open)
             HubService.start(app); startConnection(); true
         } else {
             // the hub wants a code this app did not know about (e.g. the preset changed on the PC)
             if (r.status == 401 && r.body.contains("totp required") && !needs.value.totp) setNeeds(needs.value.copy(totp = true))
+            status.value = app.getString(R.string.st_session_fail, r.status); false
+        }
+    } catch (e: Exception) { fail(e); false }
+
+    suspend fun setAuthMode(mode: String): Boolean = try {
+        val r = client.call(
+            "POST",
+            "/auth/mode",
+            JSONObject().put("mode", mode),
+            strong = needs.value.biometric,
+            session = true,
+        )
+        if (r.status == 200) {
+            val j = r.json()
+            j.optString("authMode").takeIf { it.isNotBlank() }?.let { authMode.value = it }
+            setNeeds(HubJson.needs(j))
+            true
+        } else {
             status.value = app.getString(R.string.st_session_fail, r.status); false
         }
     } catch (e: Exception) { fail(e); false }
@@ -299,6 +325,7 @@ object Graph {
             online.value = true
             via.value = prefs.activePath
             setNeeds(HubJson.needs(j))
+            j.optString("authMode").takeIf { it.isNotBlank() }?.let { authMode.value = it }
             applyHubMeta(j)
             if (policy.value == null) policy.value = j
             true

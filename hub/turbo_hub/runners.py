@@ -5,6 +5,7 @@ import asyncio
 import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -408,3 +409,208 @@ class GenericRunner:
             await asyncio.to_thread(
                 subprocess.run, ["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], capture_output=True
             )
+
+
+# ---------------------------------------------------------------- real agy headless + alternating failover
+
+def find_agy() -> str | None:
+    """Locate the Antigravity CLI (`agy.exe` / `agy`) on Windows or PATH."""
+    found = shutil.which("agy") or shutil.which("agy.exe")
+    if found:
+        return found
+    home = Path(os.environ.get("USERPROFILE") or Path.home())
+    local_app = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
+    candidates = [
+        home / ".gemini" / "bin" / "agy.exe",
+        home / ".antigravity" / "bin" / "agy.exe",
+        home / ".local" / "bin" / "agy.exe",
+        local_app / "Programs" / "Antigravity" / "bin" / "agy.cmd",
+    ]
+    for p in candidates:
+        if p.exists():
+            return str(p)
+    return None
+
+
+def build_agy_command(agy: str, template: list[str] | None = None, model: str | None = None) -> list[str]:
+    """One long-lived `agy -p --input-format stream-json --output-format stream-json` process."""
+    if template:
+        return fill_command(list(template), model=model or "")
+    cmd = [agy, "-p", "--input-format", "stream-json", "--output-format", "stream-json",
+           "--mode", "auto", "--print-timeout", "900s"]
+    if model:
+        cmd += ["--model", model]
+    return cmd
+
+
+class AgyRunner:
+    """Keeps ONE `agy -p --input-format stream-json --output-format stream-json` process alive across tasks.
+    Returns 'failed' cleanly if agy.exe is missing, cannot connect, or exits with an error so AlternatingRunner
+    can fail over to Claude automatically."""
+
+    def __init__(self, agy_path: str | None = None, spawn=None, command: list[str] | None = None,
+                 server_env: dict | None = None, system_prompt: str | None = None, model: str | None = None):
+        self.server_env = server_env or {}
+        self.system_prompt = OPERATOR_PROMPT if system_prompt is None else system_prompt
+        self.model = model
+        self.command = command or None
+        self.agy_path = agy_path or find_agy()
+        self.spawn = spawn or _spawn_real
+        self.proc = None
+        self._calls: dict = {}
+        self.spawn_count = 0
+        self._prompt_sent = False
+
+    async def _ensure(self):
+        if self.proc is None or self.proc.returncode is not None:
+            import inspect
+            cmd = build_agy_command(self.agy_path or "agy", self.command, self.model)
+            proc_env = build_claude_env(self.server_env)
+            params = inspect.signature(self.spawn).parameters
+            if "env" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()) or len(params) >= 2:
+                self.proc = await self.spawn(cmd, env=proc_env)
+            else:
+                self.proc = await self.spawn(cmd)
+            self.spawn_count += 1
+            self._prompt_sent = False
+            if getattr(self.proc, "pid", None) and self.spawn is _spawn_real:
+                from . import reaper
+                reaper.bind_to_hub_lifetime(self.proc.pid)
+        return self.proc
+
+    async def run(self, task_id: str, text: str, emit: EmitFn, gate: GateFn) -> str:
+        if not self.agy_path and self.spawn is _spawn_real:
+            await emit({"type": "final", "text": "agy.exe not found", "ok": False})
+            return "failed"
+        try:
+            proc = await self._ensure()
+        except OSError as exc:
+            self.proc = None
+            await emit({"type": "final", "text": f"cannot start agy: {exc}", "ok": False})
+            return "failed"
+
+        payload = text
+        if self.system_prompt and not self._prompt_sent:
+            payload = f"{self.system_prompt}\n\nOwner task: {text}"
+            self._prompt_sent = True
+
+        try:
+            proc.stdin.write(user_frame(payload))
+            await proc.stdin.drain()
+        except (OSError, BrokenPipeError, ConnectionError) as exc:
+            self.proc = None
+            await emit({"type": "final", "text": f"agy stdin failed: {exc}", "ok": False})
+            return "failed"
+
+        while True:
+            raw = await proc.stdout.readline()
+            if not raw:
+                self.proc = None
+                await emit({"type": "final", "text": "agy process ended unexpectedly", "ok": False})
+                return "failed"
+            try:
+                obj = json.loads(raw)
+            except ValueError:
+                continue
+            for ev in map_stream_json(obj):
+                if ev["type"] == "tool_call_seen":
+                    self._calls[ev.get("tool_use_id")] = (ev.get("tool"), ev.get("input") or {})
+                    continue
+                if ev["type"] == "tool_result":
+                    tool, inp = self._calls.pop(ev.get("tool_use_id"), (None, {}))
+                    ev["tool"] = tool
+                    key, args = summary_parts(tool, inp, ev.pop("full", ev.get("summary", "")))
+                    ev["summary"] = render_en(key, args)
+                    ev["sum"] = {"k": key, "a": args}
+                await emit(ev)
+                if ev["type"] == "final":
+                    return "done" if ev.get("ok", True) else "failed"
+
+    @property
+    def pid(self):
+        return getattr(self.proc, "pid", None)
+
+    async def kill(self) -> None:
+        proc, self.proc = self.proc, None
+        if proc is not None and proc.returncode is None:
+            await asyncio.to_thread(
+                subprocess.run, ["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True
+            )
+
+
+class AlternatingRunner:
+    """Alternates tasks round-robin across runners (e.g. Claude <-> Agy) with automatic failover.
+    If the scheduled primary runner cannot connect or fails, suppresses its error final event,
+    emits a warning, and automatically retries the task on the remaining runner."""
+
+    def __init__(self, runners: list[tuple[str, AgentRunner]]):
+        if not runners:
+            raise ValueError("AlternatingRunner requires at least one runner")
+        self.runners = list(runners)
+        self._next_idx = 0
+        self._active: AgentRunner | None = None
+        self._killed = False
+        self.last_provider: str | None = None
+
+    async def run(self, task_id: str, text: str, emit: EmitFn, gate: GateFn) -> str:
+        self._killed = False
+        n = len(self.runners)
+        start_idx = self._next_idx % n
+        self._next_idx = (start_idx + 1) % n
+        order = [self.runners[(start_idx + offset) % n] for offset in range(n)]
+
+        last_final: dict | None = None
+        for idx, (name, runner) in enumerate(order):
+            if self._killed:
+                return "failed"
+            is_last = idx == len(order) - 1
+            self._active = runner
+            self.last_provider = name
+            captured_fail_final: dict | None = None
+
+            async def wrapped_emit(ev: dict, _is_last=is_last) -> None:
+                nonlocal captured_fail_final
+                if not _is_last and ev.get("type") == "final" and not ev.get("ok", True):
+                    captured_fail_final = ev
+                    return
+                await emit(ev)
+
+            try:
+                status = await runner.run(task_id, text, wrapped_emit, gate)
+            except asyncio.CancelledError:
+                self._active = None
+                raise
+            except Exception as exc:
+                status = "failed"
+                captured_fail_final = {"type": "final", "text": f"{name} error: {exc}", "ok": False}
+
+            self._active = None
+            if status == "done" or self._killed:
+                return status
+
+            last_final = captured_fail_final or {"type": "final", "text": f"{name} failed", "ok": False}
+            if not is_last:
+                next_name = order[idx + 1][0]
+                reason = str(last_final.get("text") or "không kết nối được")[:160]
+                await emit({
+                    "type": "warning",
+                    "text": f"{name} lỗi ({reason}) -> tự động chuyển sang {next_name}.",
+                })
+            elif captured_fail_final is not None:
+                await emit(captured_fail_final)
+
+        return "failed"
+
+    @property
+    def pid(self):
+        return getattr(self._active, "pid", None)
+
+    async def kill(self) -> None:
+        self._killed = True
+        active = self._active
+        self._active = None
+        if active is not None:
+            await active.kill()
+        for _, r in self.runners:
+            if r is not active:
+                await r.kill()

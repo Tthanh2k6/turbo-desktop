@@ -23,10 +23,15 @@ language = "vi"            # vi | en (hub console messages and the pairing text)
 
 [session]
 hours = 12                 # how long a session stays open before the phone must open a new one
-persist = false            # true: a hub restart keeps open sessions (stored DPAPI-encrypted); false: reopen after restart
+persist = true             # true: a hub restart keeps open sessions (stored DPAPI-encrypted); false: reopen after restart
 
 [auth]
 totp = false               # Google Authenticator code needed to open a session
+# When totp is enabled, how often a paired device must enter a 2FA code:
+#   "once"           (default) enter 2FA ONCE per paired device; afterwards unlock with Fingerprint/PIN or 1-tap
+#   "every_session"  enter 2FA every time a session expires
+#   "off"            no 2FA code (Fingerprint/PIN or 1-tap only)
+totp_mode = "once"
 biometric = false          # phone fingerprint/PIN needed to open a session and to answer approvals
 pairing_window_minutes = 5
 
@@ -125,10 +130,13 @@ color = "#E0461D"
 
 [agent]
 # How a task is run. mode:
-#   "claude-stream-json"  Claude Code, ONE long-lived process, approvals enforced before each tool runs
-#   "oneshot"             any CLI, a new process per task. Approvals are NOT enforced by the hub (the CLI has no
-#                         permission hook), only STOP and the audit log. Use the CLI's own sandbox/approval flags.
-mode = "claude-stream-json"
+#   "alternate-claude-agy" (default) alternates Claude Code and Antigravity (agy) per task,
+#                          automatically failing over to the other if one cannot connect or errors.
+#   "claude-stream-json"   Claude Code only, ONE long-lived process, approvals enforced before each tool runs
+#   "agy-stream-json"      Antigravity CLI (`agy`) only, ONE long-lived stream-json process
+#   "oneshot"              any CLI, a new process per task. Approvals are NOT enforced by the hub (the CLI has no
+#                          permission hook), only STOP and the audit log. Use the CLI's own sandbox/approval flags.
+mode = "alternate-claude-agy"
 # Placeholders: {task} {mcp_config} {approval_tool}. Empty list = fill the default for the mode.
 command = []
 # For "oneshot": how stdout becomes events. "text" = one event per line, "jsonl" = JSON per line, text taken from the
@@ -138,7 +146,9 @@ parser = "text"
 mcp_config = ""
 # Claude mode: model for the agent ("" = Claude Code's default, e.g. "sonnet" or "haiku" to spend less quota).
 model = ""
-# Claude mode: extra system prompt. "" = the built-in operator prompt (tasks are desktop actions, not chat).
+# Agy mode: model for Antigravity CLI ("" = agy default, e.g. "gemini-4-argon-medium").
+agy_model = ""
+# Claude/Agy mode: extra system prompt. "" = the built-in operator prompt (tasks are desktop actions, not chat).
 system_prompt = ""
 
 [presets.easy]

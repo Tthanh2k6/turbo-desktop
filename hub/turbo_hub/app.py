@@ -45,6 +45,7 @@ class Settings:
     public_url: str = "http://127.0.0.1:8750"
     classifier: Callable[[dict], bool] | None = None
     totp_required: bool = True
+    totp_mode: str = "every_session"   # once | every_session | off (defaults.toml sets "once" for real users)
     approval_engine: str = "hub"
     policy: dict = field(default_factory=dict)   # shown read-only on the phone (Settings screen)
     urls: tuple = ()   # ((name, url), ...) in connection order, shown to the phone at pairing
@@ -126,7 +127,39 @@ def create_app(settings: Settings) -> FastAPI:
     start_ts = float(settings.clock())
     st.started = int(start_ts)
     st.started_ms = int(round(start_ts * 1000))
+    from . import dpapi as _dpapi
     sessions_file = settings.data_dir / "sessions.dpapi"
+    auth_prefs_file = settings.data_dir / "auth_prefs.dpapi"
+    if auth_prefs_file.exists():
+        try:
+            ap = json.loads(_dpapi.unprotect(auth_prefs_file.read_bytes()))
+            if ap.get("totp_mode") in ("off", "once", "every_session"):
+                settings.totp_mode = str(ap["totp_mode"])
+                settings.totp_required = settings.totp_mode != "off"
+            if isinstance(ap.get("biometric"), bool):
+                settings.biometric_required = ap["biometric"]
+        except (ValueError, OSError, KeyError):
+            pass
+
+    def save_auth_prefs() -> None:
+        raw = json.dumps({"totp_mode": settings.totp_mode, "biometric": settings.biometric_required}).encode()
+        auth_prefs_file.write_bytes(_dpapi.protect(raw))
+
+    def needs_totp_for(device_id: str | None) -> bool:
+        if not settings.totp_required or settings.totp_mode == "off":
+            return False
+        if settings.totp_mode == "once" and device_id:
+            dev = store.get_device(device_id)
+            if dev is not None and dev.totp_verified_at > 0:
+                return False
+        return True
+
+    def current_auth_mode() -> str:
+        if not settings.totp_required or settings.totp_mode == "off":
+            return "pin_bio" if settings.biometric_required else "one_tap"
+        if settings.totp_mode == "once":
+            return "totp_once"
+        return "totp_every"
     if settings.persist_sessions and sessions_file.exists():
         from . import dpapi
         for sid, d in json.loads(dpapi.unprotect(sessions_file.read_bytes())).items():
@@ -523,8 +556,12 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/policy")
     async def get_policy(ctx: Ctx = Depends(signed)):
         """What the app must ask for before it can open a session (no session needed)."""
+        dev = store.get_device(ctx.device_id)
         return reply(ctx, {"preset": settings.policy.get("preset", ""), "pcName": PC_NAME,
-                           "needs": {"totp": settings.totp_required, "biometric": settings.biometric_required},
+                           "needs": {"totp": needs_totp_for(ctx.device_id), "biometric": settings.biometric_required},
+                           "authMode": current_auth_mode(),
+                           "totpMode": settings.totp_mode,
+                           "totpVerified": bool(dev and dev.totp_verified_at > 0),
                            "sessionHours": settings.policy.get("sessionHours", settings.session_ttl / 3600),
                            "screenView": screen_view_cfg(),
                            "lockRemoteTask": lock_remote_task_cfg()})
@@ -546,7 +583,7 @@ def create_app(settings: Settings) -> FastAPI:
     # ------------------------------------------------------------ session
     @app.post("/session/start")
     async def session_start(request: Request, ctx: Ctx = Depends(strong)):
-        if settings.totp_required:
+        if needs_totp_for(ctx.device_id):
             try:
                 code = str(json.loads(await request.body())["totp"])
             except (ValueError, KeyError, TypeError):
@@ -555,11 +592,42 @@ def create_app(settings: Settings) -> FastAPI:
             if step is None:
                 raise reject(request, 401, "bad or reused totp", ctx.device_id)
             store.set_totp_last_step(step)
+            store.mark_device_totp_verified(ctx.device_id, now())
         s = Session(secrets.token_urlsafe(24), ctx.device_id, now() + settings.session_ttl)
         st.sessions[s.id] = s
         save_sessions()
         audit.append("session_start", {"device": ctx.device_id})
-        return reply(ctx, {"sessionId": s.id, "expiresAt": int(s.exp), "stopped": manager.stopped})
+        return reply(ctx, {"sessionId": s.id, "expiresAt": int(s.exp), "stopped": manager.stopped,
+                           "authMode": current_auth_mode()})
+
+    @app.post("/auth/mode")
+    async def set_auth_mode(request: Request, ctx: Ctx = Depends(in_session), _strong: Ctx = Depends(strong)):
+        """Let the owner choose a simpler login flow from the phone: pin_bio | totp_once | totp_every | one_tap."""
+        try:
+            mode = str(json.loads(await request.body())["mode"])
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(400, "mode required")
+        if mode == "pin_bio":
+            settings.totp_mode = "off"
+            settings.totp_required = False
+            settings.biometric_required = True
+        elif mode == "one_tap":
+            settings.totp_mode = "off"
+            settings.totp_required = False
+            settings.biometric_required = False
+        elif mode == "totp_once":
+            settings.totp_mode = "once"
+            settings.totp_required = True
+            settings.biometric_required = True
+        elif mode == "totp_every":
+            settings.totp_mode = "every_session"
+            settings.totp_required = True
+        else:
+            raise HTTPException(400, "mode must be pin_bio, totp_once, totp_every, or one_tap")
+        save_auth_prefs()
+        audit.append("auth_mode_changed", {"device": ctx.device_id, "mode": mode})
+        return reply(ctx, {"ok": True, "authMode": current_auth_mode(), "totpMode": settings.totp_mode,
+                           "needs": {"totp": needs_totp_for(ctx.device_id), "biometric": settings.biometric_required}})
 
     @app.post("/unpair")
     async def unpair(ctx: Ctx = Depends(in_session)):
