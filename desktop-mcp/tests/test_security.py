@@ -348,3 +348,19 @@ def test_blackout_password_fields_helper_and_ocr_thumb_redaction_and_server_guar
     assert list(inspect.signature(server.screenshot).parameters) == ["window", "region", "maxWidth"]
     err_json = json.loads(server.screenshot("no_such_window_xyz"))
     assert err_json["ok"] is False and "no window matches" in err_json["error"]
+
+
+def test_phone_request_file_is_written_atomically(tmp_path, monkeypatch):
+    """The hub globs *.req.json; a half-written file must never be visible (temp file + os.replace)."""
+    log = sec.AuditLog(tmp_path / "a.jsonl")
+    monkeypatch.delenv("TURBO_DESKTOP_APPROVAL", raising=False)
+    alive = sec.state_dir() / sec.APPROVER_ALIVE
+    alive.write_text("1")
+    replaced = []
+    real = os.replace
+    monkeypatch.setattr(sec.os, "replace", lambda a, b: (replaced.append((Path(a).name, Path(b).name)), real(a, b))[1])
+    try:
+        sec.request_approval(log, {"action": "click"}, timeout=0.3)
+    finally:
+        os.remove(alive)
+    assert any(dst.endswith(".req.json") and src != dst and src.endswith(".tmp") for src, dst in replaced), replaced

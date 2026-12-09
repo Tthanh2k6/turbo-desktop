@@ -118,6 +118,9 @@ class FakeRunner:
 # ---------------------------------------------------------------- real claude headless
 
 def find_claude() -> str | None:
+    found_on_path = shutil.which("claude") or shutil.which("claude.exe")
+    if found_on_path:
+        return found_on_path
     home = Path(os.environ.get("USERPROFILE") or Path.home())
     pats = [str(home / ".vscode" / "extensions" / "anthropic.claude-code-*" / "resources" / "native-binary" / "claude.exe"),
             str(home / ".vscode" / "extensions" / "anthropic.claude-code-*" / "**" / "claude.exe")]
@@ -432,12 +435,25 @@ def find_agy() -> str | None:
     return None
 
 
-def build_agy_command(agy: str, template: list[str] | None = None, model: str | None = None) -> list[str]:
+SAFE_AGY_MODE = "accept-edits"
+
+
+def effective_agy_mode(mode: str | None, approval_mode: bool = True) -> str:
+    """`agy --mode auto` auto-approves every agy tool call, so the hub's approval flow never sees it. While the hub
+    is in approval mode (the default) auto is refused and replaced by the non-bypassing accept-edits mode."""
+    mode = (mode or SAFE_AGY_MODE).strip() or SAFE_AGY_MODE
+    if approval_mode and mode == "auto":
+        return SAFE_AGY_MODE
+    return mode
+
+
+def build_agy_command(agy: str, template: list[str] | None = None, model: str | None = None,
+                      mode: str | None = None, approval_mode: bool = True) -> list[str]:
     """One long-lived `agy -p --input-format stream-json --output-format stream-json` process."""
     if template:
         return fill_command(list(template), model=model or "")
     cmd = [agy, "-p", "--input-format", "stream-json", "--output-format", "stream-json",
-           "--mode", "auto", "--print-timeout", "900s"]
+           "--mode", effective_agy_mode(mode, approval_mode), "--print-timeout", "900s"]
     if model:
         cmd += ["--model", model]
     return cmd
@@ -449,10 +465,12 @@ class AgyRunner:
     can fail over to Claude automatically."""
 
     def __init__(self, agy_path: str | None = None, spawn=None, command: list[str] | None = None,
-                 server_env: dict | None = None, system_prompt: str | None = None, model: str | None = None):
+                 server_env: dict | None = None, system_prompt: str | None = None, model: str | None = None,
+                 mode: str | None = None, approval_mode: bool = True):
         self.server_env = server_env or {}
         self.system_prompt = OPERATOR_PROMPT if system_prompt is None else system_prompt
         self.model = model
+        self.mode, self.approval_mode = mode, approval_mode
         self.command = command or None
         self.agy_path = agy_path or find_agy()
         self.spawn = spawn or _spawn_real
@@ -464,7 +482,7 @@ class AgyRunner:
     async def _ensure(self):
         if self.proc is None or self.proc.returncode is not None:
             import inspect
-            cmd = build_agy_command(self.agy_path or "agy", self.command, self.model)
+            cmd = build_agy_command(self.agy_path or "agy", self.command, self.model, self.mode, self.approval_mode)
             proc_env = build_claude_env(self.server_env)
             params = inspect.signature(self.spawn).parameters
             if "env" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()) or len(params) >= 2:
@@ -567,16 +585,24 @@ class AlternatingRunner:
             self._active = runner
             self.last_provider = name
             captured_fail_final: dict | None = None
+            progressed = False   # the agent already produced output or tool calls: replaying would repeat side effects
 
             async def wrapped_emit(ev: dict, _is_last=is_last) -> None:
-                nonlocal captured_fail_final
+                nonlocal captured_fail_final, progressed
+                if ev.get("type") not in ("final", "warning"):
+                    progressed = True
                 if not _is_last and ev.get("type") == "final" and not ev.get("ok", True):
                     captured_fail_final = ev
                     return
                 await emit(ev)
 
+            async def wrapped_gate(call, _gate=gate):
+                nonlocal progressed
+                progressed = True
+                return await _gate(call)
+
             try:
-                status = await runner.run(task_id, text, wrapped_emit, gate)
+                status = await runner.run(task_id, text, wrapped_emit, wrapped_gate)
             except asyncio.CancelledError:
                 self._active = None
                 raise
@@ -589,6 +615,10 @@ class AlternatingRunner:
                 return status
 
             last_final = captured_fail_final or {"type": "final", "text": f"{name} failed", "ok": False}
+            if progressed:
+                # Only startup/connection failures fail over. Never replay a prompt whose tools already ran.
+                await emit(last_final)
+                return "failed"
             if not is_last:
                 next_name = order[idx + 1][0]
                 reason = str(last_final.get("text") or "không kết nối được")[:160]

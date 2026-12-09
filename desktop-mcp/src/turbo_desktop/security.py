@@ -339,7 +339,7 @@ def request_approval(audit: AuditLog, summary: dict, timeout: float | None = Non
         channel = "phone"
         d = state_dir() / "approvals"
         d.mkdir(parents=True, exist_ok=True)
-        (d / f"{aid}.req.json").write_text(json.dumps({"id": aid, **summary}, ensure_ascii=False), encoding="utf-8")
+        atomic_write_json(d / f"{aid}.req.json", {"id": aid, **summary})
         end = time.time() + timeout
         while time.time() < end and not stop_requested():
             f = d / f"{aid}.decision"

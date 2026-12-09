@@ -870,3 +870,37 @@ def test_bridge_survives_a_failing_step_and_windows_sharing_errors(tmp_path, mon
         t.cancel()
     asyncio.run(drive())
     assert calls["n"] >= 2
+
+
+def test_bridge_writes_decision_atomically(tmp_path, monkeypatch):
+    from turbo_hub import bridge as br
+    m = _Mgr()
+    m.stopped = True   # handle() denies without asking
+    b = br.DesktopBridge(m, tmp_path, time.time)
+    req = tmp_path / "approvals" / "ab12.req.json"
+    req.write_text(json.dumps({"id": "ab12"}), "utf-8")
+    replaced = []
+    real = br.os.replace
+    monkeypatch.setattr(br.os, "replace", lambda a, c: (replaced.append((Path(a).name, Path(c).name)), real(a, c))[1])
+    asyncio.run(b.handle(req))
+    assert (tmp_path / "approvals" / "ab12.decision").read_text("utf-8") == "deny"
+    assert ("ab12.decision.tmp", "ab12.decision") in replaced
+
+
+def test_hotkey_stop_file_stops_the_hub_task(tmp_path):
+    """Ctrl+Alt+Shift+K only creates <state>/STOP inside desktop-mcp; the bridge must turn it into a hub stop."""
+    from turbo_hub import bridge as br
+    m = _Mgr()
+    stops = []
+
+    async def stop(who):
+        stops.append(who)
+        m.stopped = True
+    m.stop = stop
+    b = br.DesktopBridge(m, tmp_path, time.time)
+    asyncio.run(b.step())
+    assert stops == []
+    (tmp_path / "STOP").write_text("hotkey Ctrl+Alt+Shift+K seen by the input hook", "utf-8")
+    asyncio.run(b.step())
+    asyncio.run(b.step())
+    assert stops == ["pc-hotkey"]

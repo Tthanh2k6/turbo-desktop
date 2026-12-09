@@ -113,3 +113,53 @@ def test_build_agy_command_and_missing_binary_fails_cleanly():
     status = asyncio.run(runner.run("t1", "hello", lambda e: _append(events, e), _noop_gate))
     assert status == "failed"
     assert events[-1]["type"] == "final" and events[-1]["ok"] is False
+
+
+class _MidRunFail:
+    """Emits output / calls the gate, then fails: the other agent must NOT replay the prompt."""
+
+    def __init__(self, use_gate: bool = False):
+        self.use_gate, self.calls = use_gate, 0
+
+    async def run(self, task_id, text, emit, gate):
+        self.calls += 1
+        if self.use_gate:
+            await gate({"tool": "desktop-mcp"})
+        else:
+            await emit({"type": "text", "text": "clicked Send"})
+        await emit({"type": "final", "text": "agent process ended unexpectedly", "ok": False})
+        return "failed"
+
+    async def kill(self):
+        pass
+
+
+@pytest.mark.parametrize("use_gate", [False, True])
+def test_no_failover_after_the_agent_already_acted(use_gate):
+    first, second = _MidRunFail(use_gate), _StubRunner("agy", ["done"])
+    alt = AlternatingRunner([("claude", first), ("agy", second)])
+    events: list[dict] = []
+
+    async def gate(call):
+        return True
+
+    status = asyncio.run(alt.run("t1", "send the mail", lambda e: _append(events, e), gate))
+    assert status == "failed"
+    assert first.calls == 1 and second.calls == []
+    finals = [e for e in events if e["type"] == "final"]
+    assert len(finals) == 1 and finals[0]["ok"] is False
+
+
+def test_agy_auto_mode_is_downgraded_while_approvals_are_on():
+    def mode(cmd):
+        return cmd[cmd.index("--mode") + 1]
+    assert mode(build_agy_command("agy.exe")) == "accept-edits"
+    assert mode(build_agy_command("agy.exe", mode="auto")) == "accept-edits"
+    assert mode(build_agy_command("agy.exe", mode="auto", approval_mode=False)) == "auto"
+    assert mode(build_agy_command("agy.exe", mode="plan")) == "plan"
+
+
+def test_find_claude_prefers_path(monkeypatch):
+    from turbo_hub import runners
+    monkeypatch.setattr(runners.shutil, "which", lambda n: r"C:\tools\claude.exe" if n == "claude" else None)
+    assert runners.find_claude() == r"C:\tools\claude.exe"

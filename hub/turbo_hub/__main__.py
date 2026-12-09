@@ -139,12 +139,14 @@ def build_settings(cfg: dict, dd: Path, runner_kind: str, public_url: str | None
                                      system_prompt=agent.get("system_prompt") or None, model=agent.get("model") or None,
                                      server_env=env, data_dir=dd)
         agy_runner = AgyRunner(system_prompt=agent.get("system_prompt") or None,
-                               model=agent.get("agy_model") or None, server_env=env)
+                               model=agent.get("agy_model") or None, server_env=env,
+                               mode=agent.get("agy_mode") or None, approval_mode=bool(cfg["approval"].get("enabled")))
         runner = AlternatingRunner([("claude", claude_runner), ("agy", agy_runner)])
         factory = lambda: runner  # noqa: E731  reused across tasks so round-robin state & warm sessions persist
     elif agent["mode"] == "agy-stream-json":
         runner = AgyRunner(command=agent.get("command") or None, system_prompt=agent.get("system_prompt") or None,
-                           model=agent.get("agy_model") or None, server_env=agent_env(cfg, dd))
+                           model=agent.get("agy_model") or None, server_env=agent_env(cfg, dd),
+                           mode=agent.get("agy_mode") or None, approval_mode=bool(cfg["approval"].get("enabled")))
         factory = lambda: runner  # noqa: E731
     elif agent["mode"] == "claude-stream-json":
         runner = ClaudeRunner(hub_local, internal, mcp, command=agent.get("command") or None,

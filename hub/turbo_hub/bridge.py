@@ -192,10 +192,14 @@ class DesktopBridge:
                 await self.m.emit({**ev, "task_id": tid})
             ap = await self.m._ask(tid, self.summary_to_call(req), emit)
             decision = "allow" if ap.decision == "allow" else "deny"
-        (self.dir / "approvals" / f"{req['id']}.decision").write_text(decision, "utf-8")
+        write_atomic(self.dir / "approvals" / f"{req['id']}.decision", decision)
 
     async def step(self) -> None:
         self.touch_alive()
+        # Ctrl+Alt+Shift+K: desktop-mcp's input hook only creates <state>/STOP. The hub must notice it and stop the
+        # task (kill the agent), otherwise the agent keeps running and just hits blocked tools.
+        if not self.m.stopped and (self.dir / "STOP").exists():
+            await self.m.stop("pc-hotkey")
         took_over = self.dir / "owner_took_over.json"
         if took_over.exists():
             try:

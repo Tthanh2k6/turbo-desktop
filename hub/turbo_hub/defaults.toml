@@ -148,6 +148,9 @@ mcp_config = ""
 model = ""
 # Agy mode: model for Antigravity CLI ("" = agy default, e.g. "gemini-4-argon-medium").
 agy_model = ""
+# Agy mode: "accept-edits" (default) or "plan". "auto" auto-approves every agy tool and bypasses the hub's approval
+# flow, so it is downgraded to accept-edits while [approval] is enabled.
+agy_mode = "accept-edits"
 # Claude/Agy mode: extra system prompt. "" = the built-in operator prompt (tasks are desktop actions, not chat).
 system_prompt = ""
 
